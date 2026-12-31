@@ -5,7 +5,7 @@
 #   rd-motion-deck                                  (this repo)
 #   motion-explainer, motion-design, review-loop    (mathruffian-dot/claude-motion-explainer, pinned)
 #   HyperFrames CLI + official skills (hyperframes*, faceless-explainer, media-use)
-#   Python packages: edge-tts, pillow, fonttools, brotli
+#   Python packages: edge-tts, pillow, fonttools, brotli, python-pptx
 # then runs an environment check.
 #
 # Usage (from a clone):  bash install.sh [options]
@@ -28,7 +28,7 @@ REPO_URL="https://github.com/tedchen0814/rd-motion-deck.git"
 ME_REPO_URL="https://github.com/mathruffian-dot/claude-motion-explainer.git"
 ME_COMMIT="94dd90b59d06a533afde8566a22e8e954b9df3e8"   # tested 2026-10-25
 HYPERFRAMES_VER="0.8.168"
-PY_PACKAGES=(edge-tts pillow fonttools brotli)
+PY_PACKAGES=(edge-tts pillow fonttools brotli "python-pptx==1.0.2")
 ME_SKILLS=(motion-explainer motion-design review-loop)
 # HyperFrames retired its workflow skills (incl. faceless-explainer, which motion-explainer needs)
 # on 2026-10-21 (heygen-com/hyperframes 6882293). Install its skills from the commit just before that.
@@ -130,7 +130,7 @@ if [ $CHECK_ONLY = 1 ]; then
   done
   has hyperframes && ok "hyperframes $(hyperframes --version | tail -1)" || bad "hyperframes CLI"
   [ "${HYPERFRAMES_SKIP_SKILLS:-}" = 1 ] && ok "HYPERFRAMES_SKIP_SKILLS=1" || warn "HYPERFRAMES_SKIP_SKILLS is not set: 'hyperframes init' may delete faceless-explainer"
-  if [ -n "$PY" ]; then $PY -c "import edge_tts, PIL, fontTools" 2>/dev/null && ok "python packages" || bad "python packages (${PY_PACKAGES[*]})"; fi
+  if [ -n "$PY" ]; then $PY -c "import edge_tts, PIL, fontTools, pptx" 2>/dev/null && ok "python packages" || bad "python packages (${PY_PACKAGES[*]})"; fi
   exit 0
 fi
 
@@ -213,7 +213,7 @@ fi
 say "Installing Python packages: ${PY_PACKAGES[*]}"
 $PY -m pip install --quiet --disable-pip-version-check "${PY_PACKAGES[@]}" \
   || $PY -m pip install --quiet --disable-pip-version-check --user "${PY_PACKAGES[@]}"
-$PY -c "import edge_tts, PIL, fontTools" && ok "python packages"
+$PY -c "import edge_tts, PIL, fontTools, pptx" && ok "python packages"
 
 # ---------------------------------------------------------------- 8. verify
 say "Environment check"

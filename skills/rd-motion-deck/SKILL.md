@@ -35,7 +35,7 @@ Get-ChildItem "$HOME\.claude\skills" -Directory | Where-Object Name -in "rd-moti
 
 少了任何一個，請使用者重跑本技能 repo（[tedchen0814/rd-motion-deck](https://github.com/tedchen0814/rd-motion-deck)）的一鍵安裝腳本：它會安裝 motion-explainer、motion-design、review-loop、HyperFrames 與官方 skills、edge-tts，並做環境檢查。也可以照 claude-motion-explainer 的 README 手動安裝。沒裝之前，可以先做到 §2 的頁面架構，以及只放佔位框的簡報；影片和片段要等裝好才能做。
 
-其他需求：Node.js 22+、ffmpeg、Python 3、HyperFrames、edge-tts（預設 TTS，不需要 GPU）。使用者的內容是研究用途、不含公司資訊，所以 edge-tts 與 Breeze TTS 2（需要 NVIDIA GPU）都可以用。簡報用 PptxGenJS 3.12.0（`templates/package.json`）。字型預設源石黑體 H／M；沒裝就改用微軟正黑體（見 §5）。
+其他需求：Node.js 22+、ffmpeg、Python 3、HyperFrames、edge-tts（預設 TTS，不需要 GPU）。使用者的內容是研究用途、不含公司資訊，所以 edge-tts 與 Breeze TTS 2（需要 NVIDIA GPU）都可以用。簡報用 PptxGenJS 3.12.0（`templates/package.json`）；套用公司範本另需 `python-pptx`（安裝腳本會裝）。字型預設源石黑體 H／M；沒裝就改用微軟正黑體（見 §5）。
 
 **HyperFrames skills 是固定版本**：HyperFrames 在 2026-10-21 下架了 `faceless-explainer`，但 motion-explainer 的流程要用它。安裝腳本從下架前的 commit 安裝，並設定環境變數 `HYPERFRAMES_SKIP_SKILLS=1`。因此：
 - **不要執行 `hyperframes skills update`**，也不要照 faceless-explainer 開頭「先更新 skill」的提示去更新，否則 `faceless-explainer` 會被刪掉。
@@ -182,11 +182,16 @@ python <rmd>/scripts/cut_clips.py --project "$FILM" --video "$FILM-silent/render
 
 0. **先確認是否套用「簡報模板」**（§1 第 9 題）。開訪談時已問過就照 `BRIEF.md` 的答案；**還沒問過，現在先問，等使用者回答再動手**，不要自己決定。
    - **不套用**：用本技能預設的三明治版型（`deck_helpers.js`）。
-   - **套用**：PptxGenJS 不能直接載入 .pptx／.potx 當底，所以要「讀出模板的規格，再重建」：
-     - 用 `python -m markitdown <模板>.pptx`、或請使用者說明，取得配色、字型、頁尾文字、Logo 與其位置、標題位置、頁碼樣式；模板裡有 Logo 或背景圖，就請使用者另外給圖檔，放進 `deck/media/`。
-     - 把配色寫進 `makeDeck` 的 `colors`（簡報頁面色）、字型寫進 `fonts`、頁尾寫進 `footer`；需要固定的頁首、Logo、背景，用 `pptx.defineSlideMaster` 或在 `lightSlide`／`darkSlide` 之後統一補上。
-     - 模板的顏色與影片的三色不同時，**簡報頁面用模板的顏色，動畫視窗（播放視窗）仍用影片三色**，讓動畫像一個獨立的螢幕。
-     - 交付時說明：這是依模板規格重建的新檔案，母片（slide master）不會和原模板完全一樣；使用者要完全一致時，請他把內容貼進自己的範本。
+   - **套用（使用者給得出 .pptx／.potx）**：用 `scripts/apply_template.py`，內容會放到**範本真正的母片**上，不要仿畫外觀。步驟：
+     1. **檢視範本**：`python <rmd>/scripts/apply_template.py inspect <範本> --map "$FILM/deck/template_map.json"`。它列出每個版面、欄位、字型和顏色，並推測封面、內頁、章節、封底各用哪個版面。範本有好幾種風格時，先問使用者要哪一種，再加 `--prefer <版面名稱關鍵字>`（例如 `--prefer Light`）。
+     2. **核對對照表**：推測可能會錯。用 `thumbs.py` 匯出範本的頁面，對照 `template_map.json`；不對就直接改 JSON（`layout`、各欄位的 `idx`、內頁的 `area` = x, y, 寬, 高，單位是範本的吋）。範本沒有的角色填 `null`。
+     3. **寫內容**：從 `templates/example_template.js` 改起，`makeDeck` 傳 `template: true`，並把 `colors` 換成範本的顏色。深色範本要把 `ink`、`sub` 換成淺色，另外設定 `panel`、`tableHead`、`tableHeadText`、`tableBody`、`tableEmphasis`。每頁都用 `D.cover`／`D.lightSlide`＋`D.title`／`D.section`／`D.closing` 建立，內容放在 x 0.6～12.7、y 2.0～6.95。頁首、頁尾、頁碼、Logo 由範本提供，不要自己畫；`lightSlide` 的角色標籤也不會出現。
+     4. **套用**：`python <rmd>/scripts/apply_template.py apply "$FILM/deck/content.pptx" --template <範本> --map "$FILM/deck/template_map.json" --out "$FILM/deck/<主題>.pptx"`，看完它印出的 warning，再照 §6 逐頁檢查。
+     - 文字、圖片、影片、表格、圖表、網頁連結和講者備註都會帶過去；PowerPoint 動畫效果和「連到其他投影片」的連結不支援。
+     - 範本的顏色與影片的三色不同時，**簡報頁面用範本的顏色，動畫視窗仍用影片三色**，讓動畫像一個獨立的螢幕。
+     - 範本裡的機密等級頁、保密聲明不會自動加入：有的話問使用者要不要放、放哪一級，不要自己決定。
+     - 公司範本留在使用者的電腦上，**不要放進公開 repo、不要上傳**。
+   - **只有配色、字型或 Logo，沒有範本檔**：不能沿用母片。把配色寫進 `makeDeck` 的 `colors`、字型寫進 `fonts`、頁尾寫進 `footer`，Logo 用圖檔補上；交付時說明這是仿照外觀重建的檔案。
    - 模板的字型沒有嵌入檔案，播放的電腦沒有該字型就會退回系統字型，表格尤其可能變方框；不確定時改用「Microsoft JhengHei」。
 
 1. 建立簡報資料夾。**一定要用本技能的 `package.json`**：HyperFrames 專案根目錄的 `package.json` 是 `"type": "module"`，沒有自己的 `package.json` 的話，`require` 會失敗。
@@ -214,7 +219,7 @@ D.video(s, "p04", 0.6, 2.0, 8.0);   // 左側 8 吋寬的播放視窗（16:9）�
 pptx.writeFile({ fileName: path.join(__dirname, "主題名稱.pptx") });
 ```
 
-`deck_helpers.js` 提供的元件：`lightSlide`／`darkSlide`（自動加頁碼與頁尾）、`title`、`card`、`video`、`illustrative`（「示意」標籤）、`source`（資料來源註腳）、`bullets`、`table`。
+`deck_helpers.js` 提供的元件：`lightSlide`／`darkSlide`（自動加頁碼與頁尾）、`title`、`card`、`video`、`illustrative`（「示意」標籤）、`source`（資料來源註腳）、`bullets`、`table`，以及 `cover`／`section`／`closing`（套用範本時必用；`closing` 是範本的封底，不套範本時沒有作用）。
 
 3. 🎬 頁的版面：左邊放動畫（8.0 × 4.5 吋），右邊放 2–3 行步驟或結論。
 4. **講者備註**：每頁都寫，內容是講者要講的重點，而不是投影片文字的重複。🎬 頁另外寫片長、在哪裡停下來解說。全份的備註裡還要有：
@@ -236,6 +241,7 @@ python <rmd>/scripts/thumbs.py "$FILM/deck/<簡報>.pptx" --out "$FILM/deck/thum
 
 - [ ] 🎬 頁的封面是動畫的那一格，不是黑框或佔位文字
 - [ ] 動畫視窗沒有被其他文字或圖形蓋到；下方的播放提示看得到
+- [ ] 套用範本時：每種頁面用對版面，標題在範本的標題欄位，內容沒有蓋到範本的頁尾或 Logo，沒有殘留範本的提示文字
 - [ ] 每頁只有一個主重點；文字量投影時看得清楚（內文不小於 16 pt）
 - [ ] **所有示意圖（簡報與影片）都有「示意」標籤**；實測圖都有來源與條件
 - [ ] 規格數字標了「典型值」或出處；簡報和影片的數字、單位、術語一致

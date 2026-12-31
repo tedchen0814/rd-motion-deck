@@ -12,7 +12,10 @@
 //
 // Options: theme {bg, fg, accent}, colors {...overrides / extra role colors}, fonts {head, body},
 //          mediaDir, footer (text on every content slide; null = none), playHint (null = none),
-//          pageNumbers (default true).
+//          pageNumbers (default true),
+//          template (default false): write content only, for scripts/apply_template.py. Backgrounds, badges,
+//          page numbers and footers are left to the company template; titles become marks that the script
+//          moves into the template's own placeholders. Set colors to the template's colors.
 const fs = require("fs");
 const path = require("path");
 
@@ -23,12 +26,47 @@ function makeDeck(pptx, opts = {}) {
     light: "F7F5F0", ink: "1F1F1F", sub: "5A5A5A", line: "D9D4C7", panel: "ECE7DC",
     accentOnLight: "E8601A", // one step darker than the film accent, readable on light pages
   }, opts.colors || {});
-  const H = (opts.fonts && opts.fonts.head) || "GenSekiGothic2 TW H"; // titles, badges, emphasis
-  const M = (opts.fonts && opts.fonts.body) || "GenSekiGothic2 TW M"; // body text
+  // Table colors; override them for a dark template.
+  C.tableHead = C.tableHead || C.ink; C.tableHeadText = C.tableHeadText || "FFFFFF";
+  C.tableBody = C.tableBody || "FFFFFF"; C.tableEmphasis = C.tableEmphasis || "FCE9DD";
+  const tpl = !!opts.template;
+  if (tpl) C.darkInk = C.ink; // no dark pages of our own: text must read on the template's background
+  const H = (opts.fonts && opts.fonts.head) || (tpl ? "+mj-lt" : "GenSekiGothic2 TW H"); // titles, badges, emphasis
+  const M = (opts.fonts && opts.fonts.body) || (tpl ? "+mn-lt" : "GenSekiGothic2 TW M"); // body text
   const mediaDir = opts.mediaDir || path.join(process.cwd(), "media");
   const playHint = opts.playHint === undefined ? "▶ 點一下播放（靜音動畫，講者邊播邊講）" : opts.playHint;
   const footer = opts.footer || null;
   const pageNumbers = opts.pageNumbers !== false;
+
+  // Template mode: named marks that apply_template.py reads and removes.
+  function mark(s, name, text) {
+    s.addText(String(text), { x: 0, y: 0, w: 1, h: 0.3, fontSize: 8, objectName: "TPL_" + name });
+  }
+  function tplSlide(kind, o = {}) {
+    const s = pptx.addSlide();
+    mark(s, "KIND", kind);
+    if (o.title) mark(s, "TITLE", o.title);
+    if (o.subtitle) mark(s, "SUBTITLE", o.subtitle);
+    if (o.presenter) mark(s, "PRESENTER", o.presenter);
+    return s;
+  }
+  // Cover / section / closing pages for both modes. cover({ title, subtitle, presenter }).
+  function cover(o) {
+    if (tpl) return tplSlide("cover", o);
+    const s = darkSlide(null, { chrome: false });
+    s.addText(o.title, { x: 0.9, y: 2.0, w: 11.5, h: 1.6, fontFace: H, fontSize: o.size || 54, color: C.darkInk, bold: true, valign: "bottom" });
+    if (o.subtitle) s.addText(o.subtitle, { x: 0.9, y: 3.75, w: 11.5, h: 0.8, fontFace: H, fontSize: 28, color: C.accent });
+    if (o.presenter) s.addText(o.presenter, { x: 0.9, y: 5.4, w: 11.5, h: 0.6, fontFace: M, fontSize: 20, color: "8A8A8A" });
+    return s;
+  }
+  function section(text) {
+    if (tpl) return tplSlide("section", { title: text });
+    const s = darkSlide(null);
+    s.addText(text, { x: 0.9, y: 2.6, w: 11.5, h: 2.2, fontFace: H, fontSize: 44, color: C.darkInk, bold: true, align: "center", valign: "middle" });
+    return s;
+  }
+  // The template's own last page (logo / thank you). Without a template there is none: returns null.
+  function closing() { return tpl ? tplSlide("closing") : null; }
 
   function chrome(s, onDark) {
     if (footer) s.addText(footer, { x: 0.6, y: 7.05, w: 9.0, h: 0.3, fontFace: M, fontSize: 10,
@@ -41,11 +79,13 @@ function makeDeck(pptx, opts = {}) {
       color: onDark ? C.dark : "FFFFFF", fill: { color: onDark ? C.accent : C.ink }, align: "center", valign: "middle" });
   }
   function title(s, text, o = {}) {
+    if (tpl) { mark(s, "TITLE", text); if (o.subtitle) mark(s, "SUBTITLE", o.subtitle); return; }
     s.addText(text, { x: 0.6, y: 0.95, w: 12.1, h: 1.0, fontFace: H, fontSize: o.size || 36, bold: true,
       color: o.color || C.ink, valign: "top", margin: 0 });
   }
   // role: badge text (null = no badge). chrome: false for the cover.
   function lightSlide(role, o = {}) {
+    if (tpl) return tplSlide("content");
     const s = pptx.addSlide();
     s.background = { color: C.light };
     if (role) badge(s, role, false);
@@ -53,6 +93,7 @@ function makeDeck(pptx, opts = {}) {
     return s;
   }
   function darkSlide(role, o = {}) {
+    if (tpl) return tplSlide("content");
     const s = pptx.addSlide();
     s.background = { color: C.dark };
     if (role) badge(s, role, true);
@@ -101,14 +142,14 @@ function makeDeck(pptx, opts = {}) {
   }
   // Simple table: rows[0] is the header. emphasizeRow (index) gets the accent tint.
   function table(s, rows, x, y, w, colW, o = {}) {
-    const head = { fill: { color: C.ink }, color: "FFFFFF", fontFace: H, fontSize: o.size || 17, bold: true, align: "center", valign: "middle" };
+    const head = { fill: { color: C.tableHead }, color: C.tableHeadText, fontFace: H, fontSize: o.size || 17, bold: true, align: "center", valign: "middle" };
     const body = rows.slice(1).map((r, i) => r.map((t) => ({ text: t, options: {
       fontFace: M, fontSize: o.size || 17, align: "center", valign: "middle", color: C.ink,
-      fill: { color: o.emphasizeRow === i + 1 ? "FCE9DD" : "FFFFFF" } } })));
+      fill: { color: o.emphasizeRow === i + 1 ? C.tableEmphasis : C.tableBody } } })));
     s.addTable([rows[0].map((t) => ({ text: t, options: head })), ...body],
       { x, y, w, colW, rowH: o.rowH || 0.7, border: { type: "solid", pt: 1, color: C.line } });
   }
-  return { C, H, M, badge, title, lightSlide, darkSlide, video, card, illustrative, source, bullets, table };
+  return { C, H, M, tpl, badge, title, cover, section, closing, lightSlide, darkSlide, video, card, illustrative, source, bullets, table };
 }
 
 module.exports = { makeDeck };

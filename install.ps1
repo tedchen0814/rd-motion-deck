@@ -4,7 +4,7 @@
 #   rd-motion-deck                         (this repo)
 #   motion-explainer, motion-design, review-loop   (mathruffian-dot/claude-motion-explainer, pinned)
 #   HyperFrames CLI + official skills (hyperframes*, faceless-explainer, media-use)
-#   Python packages: edge-tts, pillow, fonttools, brotli
+#   Python packages: edge-tts, pillow, fonttools, brotli, python-pptx
 # then runs an environment check.
 #
 # Usage (from a clone):   powershell -ExecutionPolicy Bypass -File .\install.ps1 [options]
@@ -42,7 +42,7 @@ $RepoUrl        = "https://github.com/tedchen0814/rd-motion-deck.git"
 $MeRepoUrl      = "https://github.com/mathruffian-dot/claude-motion-explainer.git"
 $MeCommit       = "94dd90b59d06a533afde8566a22e8e954b9df3e8"   # tested 2026-10-25
 $HyperFramesVer = "0.8.168"
-$PyPackages     = @("edge-tts", "pillow", "fonttools", "brotli")
+$PyPackages     = @("edge-tts", "pillow", "fonttools", "brotli", "python-pptx==1.0.2")
 $MeSkills       = @("motion-explainer", "motion-design", "review-loop")
 # HyperFrames retired its workflow skills (incl. faceless-explainer, which motion-explainer needs)
 # on 2026-10-21 (heygen-com/hyperframes 6882293). Install its skills from the commit just before that.
@@ -161,7 +161,7 @@ if ($CheckOnly) {
   else { Warn "HYPERFRAMES_SKIP_SKILLS is not set: 'hyperframes init' may delete faceless-explainer" }
   if ($py) {
     $pa = @(); if ($py.Count -gt 1) { $pa += $py[1..($py.Count - 1)] }
-    & $py[0] @pa -c "import edge_tts, PIL, fontTools" 2>$null
+    & $py[0] @pa -c "import edge_tts, PIL, fontTools, pptx" 2>$null
     if ($LASTEXITCODE -eq 0) { Ok "python packages" } else { Bad "python packages ($($PyPackages -join ', '))" }
   }
   exit 0
@@ -263,7 +263,7 @@ try {
   $pa = @(); if ($py.Count -gt 1) { $pa += $py[1..($py.Count - 1)] }
   & $py[0] @pa -m pip install --quiet --disable-pip-version-check @PyPackages
   if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
-  & $py[0] @pa -c "import edge_tts, PIL, fontTools; print('ok')" | Out-Null
+  & $py[0] @pa -c "import edge_tts, PIL, fontTools, pptx; print('ok')" | Out-Null
   Ok "python packages"
 
   # ---------------------------------------------------------------- 8. verify

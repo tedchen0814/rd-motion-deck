@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/tedchen0814/rd-motion-deck/main/ins
 | `motion-explainer`、`motion-design`、`review-loop` | 測試過的 commit `94dd90b` | [mathruffian-dot/claude-motion-explainer](https://github.com/mathruffian-dot/claude-motion-explainer) |
 | HyperFrames CLI | 0.8.168 | npm |
 | HyperFrames 官方 skills（`hyperframes`、`hyperframes-*`、`media-use`、`faceless-explainer`，共 11 個） | 固定 commit `207c8a4` | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) |
-| Python 套件 `edge-tts`、`pillow`、`fonttools`、`brotli` | 最新 | pip |
+| Python 套件 `edge-tts`、`pillow`、`fonttools`、`brotli`、`python-pptx` | 最新 | pip |
 
 Skills 預設裝在 `~/.claude/skills/`（Claude Code）。已經有同名 skill 時，舊版會先移到 `~/.claude/skill-backups/<日期時間>/`，不會覆蓋掉。
 
@@ -116,6 +116,19 @@ Git、Node.js 22 以上、ffmpeg、Python 3.9 以上。腳本會先檢查，缺�
 
 簡報預設用[源石黑體](https://github.com/ButTaiwan/genseki-font)。播放的電腦沒裝的話，請在 `build_deck.js` 改用微軟正黑體（skill 會自動提醒）；影片的字型會打包在影片裡，不受影響。
 
+### 套用自己的公司範本
+
+把公司的 PowerPoint 範本（`.pptx` 或 `.potx`）交給 agent，簡報會直接建立在**範本真正的母片**上：標題放進範本的標題欄位，頁尾、頁碼、Logo 都是範本原本的，之後在 PowerPoint 新增投影片也能選範本的版面。
+
+```text
+/rd-motion-deck 分享 ESD 防護設計，30 分鐘，套用我的範本 C:\範本\公司範本.pptx
+```
+
+- 內頁可放文字、圖片、影片、表格、圖表和網頁連結，尺寸會自動縮放到範本的大小（16:9、4:3 都可以）。
+- 工具會先推測封面、內頁、章節、封底各用哪個版面；範本的版面命名特殊時，agent 會和你確認。
+- 範本只在你的電腦上讀取，不會被修改，也不會放進這個 repo。
+- 不支援 `.pptm`、有密碼或加密標籤保護的檔案，請先另存一份一般的 `.pptx`。
+
 ### 更新
 
 重新執行一次安裝腳本即可，舊版會自動備份。
@@ -158,8 +171,8 @@ Agent 會：
 | `skills/rd-motion-deck/SKILL.md` | 完整流程：訪談 → 故事線與 🎬 頁 → 影片腳本交接 → 靜音孿生版剪片 → 簡報 → 審查 → 交付 |
 | `skills/rd-motion-deck/references/rd-structure.md` | 頁面角色與版型、依聽眾調整、分領域動畫題材清單、示意圖畫法 |
 | `skills/rd-motion-deck/references/lessons.md` | 實作踩過的坑（含兩次完整測試的紀錄） |
-| `skills/rd-motion-deck/scripts/` | 靜音孿生版、剪片、投影片縮圖（沿用原版） |
-| `skills/rd-motion-deck/templates/` | PptxGenJS 共用元件、TMR 範例簡報 |
+| `skills/rd-motion-deck/scripts/` | 靜音孿生版、剪片、投影片縮圖（沿用原版）；`apply_template.py`：把內容放到公司範本的母片上 |
+| `skills/rd-motion-deck/templates/` | PptxGenJS 共用元件、TMR 範例簡報、套用範本的範例 |
 | `install.ps1`、`install.sh` | 一鍵安裝腳本 |
 | `AGENT_INSTALL.md` | 給 AI agent 的安裝步驟 |
 

@@ -9,7 +9,7 @@ Follow these steps when the user asks you to install this repo (for example: "in
 - HyperFrames CLI 0.8.168 (npm, global)
 - 11 HyperFrames skills (`hyperframes`, `hyperframes-*`, `media-use`, `faceless-explainer`) from heygen-com/hyperframes at commit `207c8a4`, the last commit before HyperFrames retired `faceless-explainer` (which motion-explainer needs)
 - User environment variable `HYPERFRAMES_SKIP_SKILLS=1`, so `hyperframes init` does not re-sync and replace those skills
-- Python packages `edge-tts`, `pillow`, `fonttools`, `brotli`
+- Python packages `edge-tts`, `pillow`, `fonttools`, `brotli`, `python-pptx`
 
 Existing skills with the same names are moved to `~/.claude/skill-backups/<timestamp>/`, not deleted.
 
